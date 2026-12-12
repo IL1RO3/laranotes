@@ -95,3 +95,9 @@ php artisan test
 
 Tests run against the `*_test` databases and cover hashing, encryption at rest, JWT scopes,
 CRUD, and per-user isolation.
+
+## Postman
+
+Import `postman/LaraNotes.postman_collection.json` (File → Import) and run the folders in
+order 1 → 5. The collection variables `access_token`, `vault_token`, `note_id`,
+`private_note_id` and `credential_id` are filled automatically by the test scripts.
