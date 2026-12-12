@@ -1,0 +1,66 @@
+name: laranotes
+
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+      args:
+        # apk mirror used while building; export ALPINE_MIRROR to override.
+        ALPINE_MIRROR: ${ALPINE_MIRROR:-https://cdn.alpinelinux.org}
+    image: laranotes/app:latest
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);\""]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+    networks: [laranotes]
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    image: laranotes/web:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/up >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks: [laranotes]
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./docker/mariadb/my.cnf:/etc/mysql/conf.d/tuning.cnf:ro
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [laranotes]
+
+volumes:
+  db-data:
+
+networks:
+  laranotes:

@@ -96,6 +96,36 @@ php artisan test
 Tests run against the `*_test` databases and cover hashing, encryption at rest, JWT scopes,
 CRUD, and per-user isolation.
 
+## Docker
+
+```bash
+cp .env.docker.example .env.docker
+# fill APP_KEY (php artisan key:generate --show), JWT_SECRET (openssl rand -base64 48),
+# DB_PASSWORD and MARIADB_ROOT_PASSWORD, then leave the file alone: the MariaDB
+# volume is initialized with those passwords.
+
+docker compose up -d --build
+curl -H 'Accept: application/json' http://localhost:8080/up
+```
+
+- `web` — nginx on port 8080 (change the mapping in `compose.yaml`), gzip + static caching.
+- `app` — php-fpm 8.4 with opcache (timestamps off), authoritative classmap, baked
+  route/view/event caches; runs both migrations and `config:cache` on boot.
+- `db` — MariaDB 11.8 with a tuned `my.cnf`; both databases and the app user are
+  created by `docker/mariadb/init/01-private-db.sh` on first boot.
+
+The image is immutable: rebuild after code changes. Logs go to stdout/stderr.
+If `apk` downloads are slow during a build, `export ALPINE_MIRROR=<mirror>` first.
+
+```bash
+docker compose logs -f app web
+docker compose exec app sh
+docker compose down            # add -v to wipe the DB volume
+```
+
+If `.env.docker` is lost or overwritten, the app cannot log into the existing volume:
+restore the values, or `docker compose down -v` to re-initialize from scratch.
+
 ## Postman
 
 Import `postman/LaraNotes.postman_collection.json` (File → Import) and run the folders in
